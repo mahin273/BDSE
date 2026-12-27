@@ -15,12 +15,14 @@ namespace BDSE.UI
         [SerializeField] private GameObject routePanel;
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private GameObject garagePanel;
+        [SerializeField] private GameObject contentPanel;
 
         [Header("Services")]
         [SerializeField] private PlayerProfile playerProfile;
         [SerializeField] private GameSettingsService settingsService;
         [SerializeField] private RouteListView routeListView;
         [SerializeField] private GarageView garageView;
+        [SerializeField] private ContentManagerView contentView;
 
         [Header("Labels")]
         [SerializeField] private TMP_Text profileSummaryText;
@@ -33,6 +35,7 @@ namespace BDSE.UI
         public bool IsRoutesVisible => routePanel != null && routePanel.activeSelf;
         public bool IsSettingsVisible => settingsPanel != null && settingsPanel.activeSelf;
         public bool IsGarageVisible => garagePanel != null && garagePanel.activeSelf;
+        public bool IsContentVisible => contentPanel != null && contentPanel.activeSelf;
 
         private void Start()
         {
@@ -42,13 +45,13 @@ namespace BDSE.UI
 
         public void ShowMain()
         {
-            SetActivePanels(true, false, false, false);
+            SetActivePanels(true, false, false, false, false);
             RefreshLabels();
         }
 
         public void ShowRoutes()
         {
-            SetActivePanels(false, true, false, false);
+            SetActivePanels(false, true, false, false, false);
             if (routeListView != null)
             {
                 routeListView.Refresh();
@@ -59,16 +62,27 @@ namespace BDSE.UI
 
         public void ShowSettings()
         {
-            SetActivePanels(false, false, true, false);
+            SetActivePanels(false, false, true, false, false);
             RefreshLabels();
         }
 
         public void ShowGarage()
         {
-            SetActivePanels(false, false, false, true);
+            SetActivePanels(false, false, false, true, false);
             if (garageView != null)
             {
                 garageView.Refresh();
+            }
+
+            RefreshLabels();
+        }
+
+        public void ShowContent()
+        {
+            SetActivePanels(false, false, false, false, true);
+            if (contentView != null)
+            {
+                contentView.Refresh();
             }
 
             RefreshLabels();
@@ -126,12 +140,13 @@ namespace BDSE.UI
             }
         }
 
-        private void SetActivePanels(bool showMain, bool showRoutes, bool showSettings, bool showGarage)
+        private void SetActivePanels(bool showMain, bool showRoutes, bool showSettings, bool showGarage, bool showContent)
         {
             if (mainPanel != null) mainPanel.SetActive(showMain);
             if (routePanel != null) routePanel.SetActive(showRoutes);
             if (settingsPanel != null) settingsPanel.SetActive(showSettings);
             if (garagePanel != null) garagePanel.SetActive(showGarage);
+            if (contentPanel != null) contentPanel.SetActive(showContent);
         }
     }
 }
