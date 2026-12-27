@@ -4,11 +4,12 @@ namespace BDSE.Save
 {
     /// <summary>
     /// Versioned player save schema matching docs/BDSE.md.
+    /// v2 adds active bus selection, fuel ratio, and condition ratio.
     /// </summary>
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         public int version = CurrentVersion;
         public int money = 5000;
@@ -17,6 +18,11 @@ namespace BDSE.Save
         public string[] ownedBuses = new[] { "C2" };
         public string[] unlockedRoutes = new string[0];
         public string[] installedPacks = new[] { "p1" };
+
+        // v2 fields
+        public string activeBusId = "C2";
+        public float activeBusFuel = 1.0f;
+        public float activeBusCondition = 1.0f;
 
         public static SaveData CreateDefault()
         {
@@ -28,7 +34,10 @@ namespace BDSE.Save
                 reputation = 0,
                 ownedBuses = new[] { "C2" },
                 unlockedRoutes = new string[0],
-                installedPacks = new[] { "p1" }
+                installedPacks = new[] { "p1" },
+                activeBusId = "C2",
+                activeBusFuel = 1.0f,
+                activeBusCondition = 1.0f
             };
         }
     }
