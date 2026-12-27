@@ -5,16 +5,25 @@ namespace BDSE.Vehicle
 {
     /// <summary>
     /// Physics controller for a 4-wheel placeholder bus driven by BusConfig.
-    /// Reads keyboard input in Update and applies WheelCollider forces in FixedUpdate.
+    /// Supports automatic gearbox (R/N/D), service brake, parking brake, and retarder.
+    /// Reads input in Update and applies WheelCollider forces in FixedUpdate (zero allocations).
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public sealed class BusController : MonoBehaviour
     {
         private const float MpsToKmh = 3.6f;
+        private const float ShiftDirectionMaxSpeedKmh = 3.0f;
+        private const float RetarderMinSpeedKmh = 3.0f;
+        private const float HoldBrakeSpeedMps = 0.4f;
+        private const float DriveDamping = 0.04f;
+        private const float CoastInGearDamping = 0.14f;
+        private const int ForwardAutoGears = 6;
 
         [Header("Configuration")]
         [SerializeField] private BusConfig config;
         [SerializeField] private bool readKeyboardInput = true;
+        [SerializeField] private GearMode startingGear = GearMode.Drive;
+        [SerializeField] private bool startWithParkingBrake;
 
         [Header("Wheel Colliders")]
         [SerializeField] private WheelCollider frontLeftCollider;
@@ -35,22 +44,41 @@ namespace BDSE.Vehicle
         private float _currentSteerAngle;
         private bool _usingExternalInput;
 
+        private GearMode _currentGear;
+        private bool _parkingBrakeEngaged;
+        private bool _retarderEngaged;
+
         public BusConfig Config => config;
         public float SpeedKmh { get; private set; }
         public float ForwardSpeedMps { get; private set; }
         public float CurrentSteerAngle => _currentSteerAngle;
+        public GearMode CurrentGear => _currentGear;
+        public int AutoGearNumber { get; private set; }
+        public bool ParkingBrakeEngaged => _parkingBrakeEngaged;
+        public bool RetarderEngaged => _retarderEngaged;
+        public float ThrottleInput => _throttleInput;
+        public float BrakeInput => _brakeInput;
+        public float SteerInput => _steerInput;
 
         private void Awake()
         {
             _rb = GetComponent<Rigidbody>();
+            _currentGear = startingGear;
+            _parkingBrakeEngaged = startWithParkingBrake;
+            _retarderEngaged = false;
             ApplyBusConfig();
         }
 
         private void Update()
         {
-            if (readKeyboardInput && !_usingExternalInput)
+            if (readKeyboardInput)
             {
-                PollKeyboard();
+                PollKeyboardToggles();
+
+                if (!_usingExternalInput)
+                {
+                    PollKeyboardPedals();
+                }
             }
 
             SyncWheelVisual(frontLeftCollider, frontLeftVisual);
@@ -68,6 +96,7 @@ namespace BDSE.Vehicle
 
             ForwardSpeedMps = Vector3.Dot(_rb.linearVelocity, transform.forward);
             SpeedKmh = Mathf.Abs(ForwardSpeedMps) * MpsToKmh;
+            AutoGearNumber = ComputeAutoGearNumber();
 
             ApplySteering();
             ApplyDriveAndBrake();
@@ -76,14 +105,31 @@ namespace BDSE.Vehicle
         }
 
         /// <summary>
-        /// Overrides keyboard polling with external inputs (e.g. touch controls or automated tests).
+        /// Overrides pedal/steer polling with external inputs (touch controls or tests).
+        /// Throttle is always [0..1] and follows CurrentGear (R/N/D).
+        /// </summary>
+        public void SetPedals(float throttle, float serviceBrake, float steer)
+        {
+            _usingExternalInput = true;
+            _throttleInput = Mathf.Clamp01(throttle);
+            _brakeInput = Mathf.Clamp01(serviceBrake);
+            _steerInput = Mathf.Clamp(steer, -1f, 1f);
+        }
+
+        /// <summary>
+        /// Kept for backwards compatibility with Chunk 6 callers.
         /// </summary>
         public void SetInputs(float throttle, float brake, float steer)
         {
-            _usingExternalInput = true;
-            _throttleInput = Mathf.Clamp(throttle, -1f, 1f);
-            _brakeInput = Mathf.Clamp01(brake);
-            _steerInput = Mathf.Clamp(steer, -1f, 1f);
+            if (throttle < 0f)
+            {
+                TrySetGear(GearMode.Reverse);
+                SetPedals(-throttle, brake, steer);
+            }
+            else
+            {
+                SetPedals(throttle, brake, steer);
+            }
         }
 
         public void ClearExternalInput()
@@ -92,6 +138,85 @@ namespace BDSE.Vehicle
             _throttleInput = 0f;
             _brakeInput = 0f;
             _steerInput = 0f;
+        }
+
+        /// <summary>
+        /// Changes gearbox selector (R/N/D). Blocks direct reversals above ShiftDirectionMaxSpeedKmh.
+        /// </summary>
+        public bool TrySetGear(GearMode targetGear)
+        {
+            if (targetGear == _currentGear)
+            {
+                return true;
+            }
+
+            bool switchingDirection =
+                (_currentGear == GearMode.Drive && targetGear == GearMode.Reverse) ||
+                (_currentGear == GearMode.Reverse && targetGear == GearMode.Drive);
+
+            if (switchingDirection && SpeedKmh > ShiftDirectionMaxSpeedKmh)
+            {
+                return false;
+            }
+
+            _currentGear = targetGear;
+            return true;
+        }
+
+        public bool ShiftUp()
+        {
+            if (_currentGear == GearMode.Reverse)
+            {
+                return TrySetGear(GearMode.Neutral);
+            }
+
+            if (_currentGear == GearMode.Neutral)
+            {
+                return TrySetGear(GearMode.Drive);
+            }
+
+            return false;
+        }
+
+        public bool ShiftDown()
+        {
+            if (_currentGear == GearMode.Drive)
+            {
+                return TrySetGear(GearMode.Neutral);
+            }
+
+            if (_currentGear == GearMode.Neutral)
+            {
+                return TrySetGear(GearMode.Reverse);
+            }
+
+            return false;
+        }
+
+        public void SetParkingBrake(bool engaged)
+        {
+            bool released = _parkingBrakeEngaged && !engaged;
+            _parkingBrakeEngaged = engaged;
+
+            if (released && _rb != null)
+            {
+                _rb.WakeUp();
+            }
+        }
+
+        public void ToggleParkingBrake()
+        {
+            SetParkingBrake(!_parkingBrakeEngaged);
+        }
+
+        public void SetRetarder(bool engaged)
+        {
+            _retarderEngaged = engaged;
+        }
+
+        public void ToggleRetarder()
+        {
+            _retarderEngaged = !_retarderEngaged;
         }
 
         private void ApplyBusConfig()
@@ -148,7 +273,35 @@ namespace BDSE.Vehicle
             wc.sidewaysFriction = sideways;
         }
 
-        private void PollKeyboard()
+        private void PollKeyboardToggles()
+        {
+            Keyboard kb = Keyboard.current;
+            if (kb == null)
+            {
+                return;
+            }
+
+            if (kb.eKey.wasPressedThisFrame)
+            {
+                ShiftUp();
+            }
+            else if (kb.qKey.wasPressedThisFrame)
+            {
+                ShiftDown();
+            }
+
+            if (kb.spaceKey.wasPressedThisFrame)
+            {
+                ToggleParkingBrake();
+            }
+
+            if (kb.rKey.wasPressedThisFrame)
+            {
+                ToggleRetarder();
+            }
+        }
+
+        private void PollKeyboardPedals()
         {
             Keyboard kb = Keyboard.current;
             if (kb == null)
@@ -159,44 +312,24 @@ namespace BDSE.Vehicle
                 return;
             }
 
-            float accel = (kb.wKey.isPressed || kb.upArrowKey.isPressed) ? 1f : 0f;
-            float revOrBrake = (kb.sKey.isPressed || kb.downArrowKey.isPressed) ? 1f : 0f;
+            _throttleInput = (kb.wKey.isPressed || kb.upArrowKey.isPressed) ? 1f : 0f;
+            _brakeInput = (kb.sKey.isPressed || kb.downArrowKey.isPressed) ? 1f : 0f;
+
             float left = (kb.aKey.isPressed || kb.leftArrowKey.isPressed) ? 1f : 0f;
             float right = (kb.dKey.isPressed || kb.rightArrowKey.isPressed) ? 1f : 0f;
-
             _steerInput = right - left;
+        }
 
-            if (accel > 0f)
+        private int ComputeAutoGearNumber()
+        {
+            if (_currentGear != GearMode.Drive || config.MaxSpeedKmh <= 0f)
             {
-                if (ForwardSpeedMps < -0.5f)
-                {
-                    _throttleInput = 0f;
-                    _brakeInput = accel;
-                }
-                else
-                {
-                    _throttleInput = accel;
-                    _brakeInput = 0f;
-                }
+                return 0;
             }
-            else if (revOrBrake > 0f)
-            {
-                if (ForwardSpeedMps > 0.5f)
-                {
-                    _throttleInput = 0f;
-                    _brakeInput = revOrBrake;
-                }
-                else
-                {
-                    _throttleInput = -revOrBrake * 0.6f;
-                    _brakeInput = 0f;
-                }
-            }
-            else
-            {
-                _throttleInput = 0f;
-                _brakeInput = 0f;
-            }
+
+            float ratio = Mathf.Clamp01(SpeedKmh / config.MaxSpeedKmh);
+            int gear = Mathf.FloorToInt(ratio * ForwardAutoGears) + 1;
+            return Mathf.Clamp(gear, 1, ForwardAutoGears);
         }
 
         private void ApplySteering()
@@ -220,18 +353,17 @@ namespace BDSE.Vehicle
         private void ApplyDriveAndBrake()
         {
             float motorTorquePerWheel = 0f;
-            if (_throttleInput > 0f && SpeedKmh < config.MaxSpeedKmh)
+            if (!_parkingBrakeEngaged && _throttleInput > 0f)
             {
-                motorTorquePerWheel = _throttleInput * config.MaxMotorTorqueNm * 0.5f * config.EvaluateMotorTorqueMultiplier(SpeedKmh);
+                if (_currentGear == GearMode.Drive && SpeedKmh < config.MaxSpeedKmh)
+                {
+                    motorTorquePerWheel = _throttleInput * config.MaxMotorTorqueNm * 0.5f * config.EvaluateMotorTorqueMultiplier(SpeedKmh);
+                }
+                else if (_currentGear == GearMode.Reverse && SpeedKmh < config.ReverseMaxSpeedKmh)
+                {
+                    motorTorquePerWheel = -_throttleInput * config.MaxMotorTorqueNm * 0.5f * 0.65f;
+                }
             }
-            else if (_throttleInput < 0f && SpeedKmh < config.ReverseMaxSpeedKmh)
-            {
-                motorTorquePerWheel = _throttleInput * config.MaxMotorTorqueNm * 0.5f;
-            }
-
-            // Slight natural engine drag when coasting
-            float coastBrake = (Mathf.Approximately(_throttleInput, 0f) && _brakeInput <= 0f) ? 350f : 0f;
-            float brakeTorquePerWheel = (_brakeInput * config.ServiceBrakeTorqueNm * 0.25f) + coastBrake;
 
             if (rearLeftCollider != null)
             {
@@ -243,10 +375,60 @@ namespace BDSE.Vehicle
                 rearRightCollider.motorTorque = motorTorquePerWheel;
             }
 
-            if (frontLeftCollider != null) frontLeftCollider.brakeTorque = brakeTorquePerWheel;
-            if (frontRightCollider != null) frontRightCollider.brakeTorque = brakeTorquePerWheel;
-            if (rearLeftCollider != null) rearLeftCollider.brakeTorque = brakeTorquePerWheel;
-            if (rearRightCollider != null) rearRightCollider.brakeTorque = brakeTorquePerWheel;
+            // Use damping for smooth coasting (avoids Unity WheelCollider lockup from tiny brakeTorque).
+            bool isCoastingInGear = !_parkingBrakeEngaged && _currentGear != GearMode.Neutral && _throttleInput <= 0f && _brakeInput <= 0f;
+            _rb.linearDamping = isCoastingInGear ? CoastInGearDamping : DriveDamping;
+
+            float wheelRadius = Mathf.Max(0.1f, config.WheelRadiusMeters);
+            bool anyGrounded = IsAnyWheelGrounded();
+            float absSpeedMps = Mathf.Abs(ForwardSpeedMps);
+
+            // Service brake & retarder apply ABS-smooth braking force while rolling (zero wheel lockup).
+            float serviceBrakeForce = 0f;
+            float retarderForce = 0f;
+            bool retarderActive = _retarderEngaged && _throttleInput <= 0.05f && SpeedKmh > RetarderMinSpeedKmh;
+
+            if (anyGrounded && absSpeedMps > HoldBrakeSpeedMps)
+            {
+                if (_brakeInput > 0f)
+                {
+                    serviceBrakeForce = (_brakeInput * config.ServiceBrakeTorqueNm) / wheelRadius;
+                }
+
+                if (retarderActive)
+                {
+                    retarderForce = config.RetarderTorqueNm / wheelRadius;
+                }
+
+                float totalBrakeForce = serviceBrakeForce + retarderForce;
+                if (totalBrakeForce > 0f)
+                {
+                    float direction = Mathf.Sign(ForwardSpeedMps);
+                    _rb.AddForce(-transform.forward * (direction * totalBrakeForce), ForceMode.Force);
+                }
+            }
+
+            // WheelCollider brakeTorque is reserved for parking brake and stationary service-brake hold.
+            float stationaryHold = (_brakeInput > 0f && absSpeedMps <= HoldBrakeSpeedMps)
+                ? (_brakeInput * config.ServiceBrakeTorqueNm * 0.25f)
+                : 0f;
+            float parkingBrakeRear = _parkingBrakeEngaged ? (config.ParkingBrakeTorqueNm * 0.5f) : 0f;
+
+            float frontBrake = stationaryHold;
+            float rearBrake = stationaryHold + parkingBrakeRear;
+
+            if (frontLeftCollider != null) frontLeftCollider.brakeTorque = frontBrake;
+            if (frontRightCollider != null) frontRightCollider.brakeTorque = frontBrake;
+            if (rearLeftCollider != null) rearLeftCollider.brakeTorque = rearBrake;
+            if (rearRightCollider != null) rearRightCollider.brakeTorque = rearBrake;
+        }
+
+        private bool IsAnyWheelGrounded()
+        {
+            return (frontLeftCollider != null && frontLeftCollider.isGrounded)
+                || (frontRightCollider != null && frontRightCollider.isGrounded)
+                || (rearLeftCollider != null && rearLeftCollider.isGrounded)
+                || (rearRightCollider != null && rearRightCollider.isGrounded);
         }
 
         private void ApplyAntiRoll(WheelCollider left, WheelCollider right)
