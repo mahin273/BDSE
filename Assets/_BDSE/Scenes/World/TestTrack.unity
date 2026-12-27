@@ -1647,7 +1647,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -2703,6 +2703,7 @@ GameObject:
   - component: {fileID: 451793521}
   - component: {fileID: 451793524}
   - component: {fileID: 451793525}
+  - component: {fileID: 451793526}
   m_Layer: 0
   m_Name: Bus_C2
   m_TagString: Untagged
@@ -2809,6 +2810,19 @@ MonoBehaviour:
   busController: {fileID: 451793521}
   maxStopSpeedKmh: 1
   minHeadingAlignment: 0.85
+--- !u!114 &451793526
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 451793520}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ac90ba2fc1402d90bce661970cb5dfb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BDSE.Vehicle.BusCollisionRelay
+  scoreTracker: {fileID: 779904229}
 --- !u!1 &455784023
 GameObject:
   m_ObjectHideFlags: 0
@@ -2899,6 +2913,73 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 455784023}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &489173864
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 489173867}
+  - component: {fileID: 489173866}
+  - component: {fileID: 489173865}
+  m_Layer: 0
+  m_Name: PassengerSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &489173865
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 489173864}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05052c181863b2023bb82f4744980bf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BDSE.Passenger.PassengerManager
+  pool: {fileID: 489173866}
+  routeManager: {fileID: 779904227}
+  stopDetector: {fileID: 451793525}
+  busController: {fileID: 451793521}
+  doorController: {fileID: 451793524}
+  fallbackCapacity: 40
+  actionIntervalSeconds: 0.45
+--- !u!114 &489173866
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 489173864}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 238136c910aa585e19c0cc5058f5dbe8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BDSE.Passenger.PassengerPool
+  passengerPrefab: {fileID: 0}
+  fallbackMaterial: {fileID: 2100000, guid: 539557fa5a4e585f8a05302c3cda351f, type: 2}
+  poolSize: 24
+--- !u!4 &489173867
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 489173864}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &500821545
 GameObject:
   m_ObjectHideFlags: 0
@@ -3732,7 +3813,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -4725,6 +4806,7 @@ GameObject:
   m_Component:
   - component: {fileID: 779904228}
   - component: {fileID: 779904227}
+  - component: {fileID: 779904229}
   m_Layer: 0
   m_Name: RouteManager
   m_TagString: Untagged
@@ -4764,6 +4846,23 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &779904229
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 779904226}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6bd07b3b5c7d9997fac8d20648ff1612, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BDSE.Route.TripScoreTracker
+  routeManager: {fileID: 779904227}
+  stopDetector: {fileID: 451793525}
+  busController: {fileID: 451793521}
+  doorController: {fileID: 451793524}
+  inputController: {fileID: 1937036324}
 --- !u!1 &791434238
 GameObject:
   m_ObjectHideFlags: 0
@@ -12885,3 +12984,4 @@ SceneRoots:
   - {fileID: 1805784332}
   - {fileID: 1900182359}
   - {fileID: 779904228}
+  - {fileID: 489173867}
