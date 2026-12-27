@@ -80,3 +80,7 @@ Thumbs.db
 # Local agent / scratch files
 .env
 *.log
+
+# Keep all markdown files local except root README.md
+*.md
+!/README.md
