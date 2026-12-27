@@ -123,7 +123,25 @@ namespace BDSE.Save
 
         private static SaveData MigrateIfNeeded(SaveData data)
         {
-            // Future schema migrations belong here keyed by data.version.
+            if (data.version < 2)
+            {
+                // v1 -> v2: introduce active bus selection, fuel, and condition defaults.
+                data.activeBusId = (data.ownedBuses != null && data.ownedBuses.Length > 0 && !string.IsNullOrEmpty(data.ownedBuses[0]))
+                    ? data.ownedBuses[0]
+                    : "C2";
+                data.activeBusFuel = 1.0f;
+                data.activeBusCondition = 1.0f;
+                data.version = 2;
+            }
+
+            if (string.IsNullOrWhiteSpace(data.activeBusId))
+            {
+                data.activeBusId = "C2";
+            }
+
+            data.activeBusFuel = Mathf.Clamp01(data.activeBusFuel);
+            data.activeBusCondition = Mathf.Clamp01(data.activeBusCondition);
+
             if (data.version < SaveData.CurrentVersion)
             {
                 data.version = SaveData.CurrentVersion;
