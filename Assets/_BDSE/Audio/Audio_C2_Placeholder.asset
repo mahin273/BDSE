@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d78131c26a18564b5ba5da532e75bf46, type: 3}
+  m_Name: Audio_C2_Placeholder
+  m_EditorClassIdentifier: Assembly-CSharp::BDSE.Audio.BusAudioClipSet
+  engineLoop: {fileID: 0}
+  engineMinPitch: 0.75
+  engineMaxPitch: 1.85
+  engineIdleVolume: 0.35
+  engineMaxVolume: 0.85
+  doorOpen: {fileID: 0}
+  doorClose: {fileID: 0}
+  indicatorTick: {fileID: 0}
+  horn: {fileID: 0}
+  parkingBrakeToggle: {fileID: 0}
+  retarderLoop: {fileID: 0}
+  collisionThud: {fileID: 0}

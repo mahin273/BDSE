@@ -1,10 +1,11 @@
+using System;
 using BDSE.Route;
 using UnityEngine;
 
 namespace BDSE.Vehicle
 {
     /// <summary>
-    /// Relays non-ground collision impacts from the bus Rigidbody to TripScoreTracker.
+    /// Relays non-ground collision impacts from the bus Rigidbody to TripScoreTracker and listeners.
     /// </summary>
     public sealed class BusCollisionRelay : MonoBehaviour
     {
@@ -12,9 +13,11 @@ namespace BDSE.Vehicle
 
         [SerializeField] private TripScoreTracker scoreTracker;
 
+        public event Action<float> OnImpact;
+
         private void OnCollisionEnter(Collision collision)
         {
-            if (scoreTracker == null || collision.contactCount == 0)
+            if (collision.contactCount == 0)
             {
                 return;
             }
@@ -26,7 +29,13 @@ namespace BDSE.Vehicle
                 return;
             }
 
-            scoreTracker.RecordCollision(collision.relativeVelocity.magnitude);
+            float impactSpeed = collision.relativeVelocity.magnitude;
+            OnImpact?.Invoke(impactSpeed);
+
+            if (scoreTracker != null)
+            {
+                scoreTracker.RecordCollision(impactSpeed);
+            }
         }
     }
 }
