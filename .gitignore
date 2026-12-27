@@ -84,3 +84,7 @@ Thumbs.db
 # Keep all markdown files local except root README.md
 *.md
 !/README.md
+
+# Local-only untracked preview assets (never push branded/high-poly temp models)
+Assets/_LocalPreview/
+Assets/_LocalPreview.meta
