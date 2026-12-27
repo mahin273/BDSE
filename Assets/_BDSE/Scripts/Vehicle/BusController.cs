@@ -47,6 +47,7 @@ namespace BDSE.Vehicle
         private GearMode _currentGear;
         private bool _parkingBrakeEngaged;
         private bool _retarderEngaged;
+        private float _gripMultiplier = 1.0f;
 
         public BusConfig Config => config;
         public float SpeedKmh { get; private set; }
@@ -56,6 +57,7 @@ namespace BDSE.Vehicle
         public int AutoGearNumber { get; private set; }
         public bool ParkingBrakeEngaged => _parkingBrakeEngaged;
         public bool RetarderEngaged => _retarderEngaged;
+        public float GripMultiplier => _gripMultiplier;
         public float ThrottleInput => _throttleInput;
         public float BrakeInput => _brakeInput;
         public float SteerInput => _steerInput;
@@ -114,6 +116,11 @@ namespace BDSE.Vehicle
             _throttleInput = Mathf.Clamp01(throttle);
             _brakeInput = Mathf.Clamp01(serviceBrake);
             _steerInput = Mathf.Clamp(steer, -1f, 1f);
+        }
+
+        public void SetGripMultiplier(float grip)
+        {
+            _gripMultiplier = Mathf.Clamp(grip, 0.3f, 1.0f);
         }
 
         /// <summary>
@@ -392,7 +399,7 @@ namespace BDSE.Vehicle
             {
                 if (_brakeInput > 0f)
                 {
-                    serviceBrakeForce = (_brakeInput * config.ServiceBrakeTorqueNm) / wheelRadius;
+                    serviceBrakeForce = (_brakeInput * config.ServiceBrakeTorqueNm * _gripMultiplier) / wheelRadius;
                 }
 
                 if (retarderActive)
