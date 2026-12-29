@@ -142,6 +142,21 @@ namespace BDSE.Save
             data.activeBusFuel = Mathf.Clamp01(data.activeBusFuel);
             data.activeBusCondition = Mathf.Clamp01(data.activeBusCondition);
 
+            if (data.version < 3)
+            {
+                data.tutorialCompleted = false;
+                data.busPaintHex = "#2B6CB0";
+                data.engineUpgradeTier = 0;
+                data.version = 3;
+            }
+
+            if (string.IsNullOrWhiteSpace(data.busPaintHex))
+            {
+                data.busPaintHex = "#2B6CB0";
+            }
+
+            data.engineUpgradeTier = Mathf.Clamp(data.engineUpgradeTier, 0, 3);
+
             if (data.version < SaveData.CurrentVersion)
             {
                 data.version = SaveData.CurrentVersion;
