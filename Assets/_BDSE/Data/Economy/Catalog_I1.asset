@@ -21,4 +21,4 @@ MonoBehaviour:
   tankCapacityLiters: 320
   fuelPricePerLiter: 1.6
   repairCostPerPercent: 16
-  busConfig: {fileID: 0}
+  busConfig: {fileID: 11400000, guid: 725a1a42a3940855680273a4348c40bd, type: 2}
