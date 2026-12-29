@@ -13,7 +13,7 @@ namespace BDSE.UI
     /// </summary>
     public sealed class ContentManagerView : MonoBehaviour
     {
-        private static readonly string[] PackIds = { "p1", "p2", "p3", "p4", "p5", "p6" };
+        private static readonly string[] PackIds = { "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10" };
         private static readonly string[] PackNames =
         {
             "Central (Berlin, Dresden, Prague)",
@@ -21,7 +21,11 @@ namespace BDSE.UI
             "West (Amsterdam, Brussels, Cologne)",
             "France (Paris, Lyon, Marseille)",
             "Alps & Italy (Munich, Innsbruck, Milan)",
-            "East (Warsaw, Krakow, Brno)"
+            "East (Warsaw, Krakow, Brno)",
+            "Iberia (Madrid, Barcelona, Lisbon)",
+            "UK & Ireland (London, Manchester, Dublin)",
+            "Scandinavia (Copenhagen, Stockholm, Oslo)",
+            "Balkans & Greece (Zagreb, Belgrade, Athens)"
         };
 
         [SerializeField] private PlayerProfile playerProfile;
