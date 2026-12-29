@@ -169,6 +169,20 @@ namespace BDSE.EditorTools
                 rb.rotation = bus.transform.rotation;
                 rb.linearVelocity = Vector3.zero;
                 rb.angularVelocity = Vector3.zero;
+                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            }
+
+            // Ensure guardrails have solid colliders so a 210 km/h bus stays on the Autobahn
+            var rails = GameObject.Find("Autobahn_RoadMesh_Guardrails");
+            if (rails != null)
+            {
+                var rmf = rails.GetComponent<MeshFilter>();
+                if (rmf != null && rmf.sharedMesh != null)
+                {
+                    var rmc = rails.GetComponent<MeshCollider>();
+                    if (rmc == null) rmc = rails.AddComponent<MeshCollider>();
+                    rmc.sharedMesh = rmf.sharedMesh;
+                }
             }
 
             // 6. Wire WorldSystems
@@ -179,8 +193,15 @@ namespace BDSE.EditorTools
             var fo = wdWs.GetComponent<FloatingOrigin>();
             var cs = wdWs.GetComponent<ChunkStreamer>();
 
-            AssignTransformRef(fo, bus.transform, "target", "playerTransform");
+            AssignTransformRef(fo, bus.transform, "focusTarget", "target");
             AssignTransformRef(cs, bus.transform, "playerTransform", "target");
+            if (fo != null)
+            {
+                var soFo = new SerializedObject(fo);
+                var thr = soFo.FindProperty("thresholdMeters");
+                if (thr != null) thr.floatValue = 15000f; // keeps world-space GPS line aligned across full 10 km route
+                soFo.ApplyModifiedPropertiesWithoutUndo();
+            }
 
             var soPause = new SerializedObject(pauseCtrl);
             if (pausePanelRef != null) soPause.FindProperty("pausePanel").objectReferenceValue = pausePanelRef;
@@ -417,8 +438,9 @@ namespace BDSE.EditorTools
             }
             AssetDatabase.CreateAsset(mesh, TerrainMeshPath);
 
-            var go = new GameObject("Autobahn_Terrain", typeof(MeshFilter), typeof(MeshRenderer));
+            var go = new GameObject("Autobahn_Terrain", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<MeshCollider>().sharedMesh = mesh;
             var mr = go.GetComponent<MeshRenderer>();
             if (matGround != null) mr.sharedMaterial = matGround;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
