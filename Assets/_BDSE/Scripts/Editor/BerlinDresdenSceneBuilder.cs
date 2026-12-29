@@ -169,20 +169,16 @@ namespace BDSE.EditorTools
                 rb.rotation = bus.transform.rotation;
                 rb.linearVelocity = Vector3.zero;
                 rb.angularVelocity = Vector3.zero;
-                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                rb.collisionDetectionMode = CollisionDetectionMode.Discrete; // Avoids Unity 6 PhysX ContinuousSpeculative + WheelCollider Mach-63 ejection bug
             }
 
-            // Ensure guardrails have solid colliders so a 210 km/h bus stays on the Autobahn
+            // Remove any MeshCollider on combined double-rail mesh (thin double-sided ribbon triggers physics ejections).
+            // Autobahn_Terrain has a solid 560 m wide MeshCollider along the entire 10.17 km route so the bus never falls under the map.
             var rails = GameObject.Find("Autobahn_RoadMesh_Guardrails");
             if (rails != null)
             {
-                var rmf = rails.GetComponent<MeshFilter>();
-                if (rmf != null && rmf.sharedMesh != null)
-                {
-                    var rmc = rails.GetComponent<MeshCollider>();
-                    if (rmc == null) rmc = rails.AddComponent<MeshCollider>();
-                    rmc.sharedMesh = rmf.sharedMesh;
-                }
+                var rmc = rails.GetComponent<MeshCollider>();
+                if (rmc != null) Object.DestroyImmediate(rmc);
             }
 
             // 6. Wire WorldSystems
@@ -310,7 +306,7 @@ namespace BDSE.EditorTools
             AlignStop("Stop_Berlin_ZOB", mainLane, 55f);
             AlignStop("Stop_Dresden_Hbf", mainLane, roadLen - 60f);
 
-            // 13. Tidy StatusStrip so it never overlaps HudBar or clips text
+            // 13. Tidy StatusStrip + wire Clickable Live Minimap Overlay
             if (moved.TryGetValue("TouchControlsCanvas", out var canvasTidy))
             {
                 var strip = canvasTidy.transform.Find("StatusStrip") as RectTransform;
@@ -320,12 +316,204 @@ namespace BDSE.EditorTools
                     var tmp = strip.GetComponentInChildren<TMPro.TMP_Text>();
                     if (tmp != null) tmp.fontSize = 13f;
                 }
+
+                BuildLiveMinimapUI(canvasTidy, bus.transform, mainLane);
             }
 
             EditorSceneManager.MarkSceneDirty(wd);
             EditorSceneManager.SaveScene(wd);
 
             return $"BERLIN_DRESDEN_PLAYABLE roadLen={roadLen:F1}m busPos={bus.transform.position} gpsPts={gpsPts} props={propCount}";
+        }
+
+        private static void BuildLiveMinimapUI(GameObject canvasGo, Transform busTransform, SplineLanePath mainLane)
+        {
+            var oldMini = GameObject.Find("MinimapCamera");
+            if (oldMini != null) Object.DestroyImmediate(oldMini);
+            var oldCorner = canvasGo.transform.Find("LiveMinimapWidget");
+            if (oldCorner != null) Object.DestroyImmediate(oldCorner.gameObject);
+            var oldExpanded = canvasGo.transform.Find("ExpandedMinimapPanel");
+            if (oldExpanded != null) Object.DestroyImmediate(oldExpanded.gameObject);
+
+            // Top-down orthographic minimap camera
+            var camGo = new GameObject("MinimapCamera", typeof(Camera));
+            var cam = camGo.GetComponent<Camera>();
+            cam.orthographic = true;
+            cam.orthographicSize = 110f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.08f, 0.14f, 0.19f, 1f);
+            cam.nearClipPlane = 1f;
+            cam.farClipPlane = 450f;
+            cam.enabled = false;
+
+            // Corner clickable minimap widget (top-right below RearMirrorWidget)
+            var widgetGo = new GameObject("LiveMinimapWidget", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UIButton), typeof(LiveMinimapOverlay));
+            widgetGo.transform.SetParent(canvasGo.transform, false);
+            var wRt = widgetGo.GetComponent<RectTransform>();
+            wRt.anchorMin = new Vector2(1f, 1f);
+            wRt.anchorMax = new Vector2(1f, 1f);
+            wRt.pivot = new Vector2(1f, 1f);
+            wRt.anchoredPosition = new Vector2(-18f, -210f);
+            wRt.sizeDelta = new Vector2(196f, 166f);
+            widgetGo.GetComponent<UnityEngine.UI.Image>().color = new Color(0.05f, 0.10f, 0.16f, 0.94f);
+            var cornerBtn = widgetGo.GetComponent<UIButton>();
+
+            var rawGo = new GameObject("MapSurface", typeof(RectTransform), typeof(UnityEngine.UI.RawImage));
+            rawGo.transform.SetParent(wRt, false);
+            var rawRt = rawGo.GetComponent<RectTransform>();
+            rawRt.anchorMin = Vector2.zero;
+            rawRt.anchorMax = Vector2.one;
+            rawRt.offsetMin = new Vector2(5f, 5f);
+            rawRt.offsetMax = new Vector2(-5f, -22f);
+            var cornerRaw = rawGo.GetComponent<UnityEngine.UI.RawImage>();
+            cornerRaw.raycastTarget = false;
+
+            // Small heading dot centered in corner minimap
+            var dotGo = new GameObject("PlayerArrow", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            dotGo.transform.SetParent(rawRt, false);
+            var dotRt = dotGo.GetComponent<RectTransform>();
+            dotRt.anchorMin = new Vector2(0.5f, 0.5f);
+            dotRt.anchorMax = new Vector2(0.5f, 0.5f);
+            dotRt.sizeDelta = new Vector2(11f, 11f);
+            var dotImg = dotGo.GetComponent<UnityEngine.UI.Image>();
+            dotImg.color = new Color(0.18f, 0.95f, 0.48f, 1f);
+            dotImg.raycastTarget = false;
+
+            var lblGo = new GameObject("Label", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+            lblGo.transform.SetParent(wRt, false);
+            var lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.anchorMin = new Vector2(0f, 1f);
+            lblRt.anchorMax = new Vector2(1f, 1f);
+            lblRt.pivot = new Vector2(0.5f, 1f);
+            lblRt.anchoredPosition = new Vector2(0f, -2f);
+            lblRt.sizeDelta = new Vector2(0f, 20f);
+            var lblTmp = lblGo.GetComponent<TMPro.TextMeshProUGUI>();
+            lblTmp.text = "LIVE MAP  [TAP]";
+            lblTmp.fontSize = 12f;
+            lblTmp.color = new Color(0.75f, 0.94f, 1f, 1f);
+            lblTmp.alignment = TMPro.TextAlignmentOptions.Center;
+            lblTmp.fontStyle = TMPro.FontStyles.Bold;
+            lblTmp.raycastTarget = false;
+
+            // Expanded clickable full-route map overlay (hidden until user clicks LiveMinimapWidget)
+            var expGo = new GameObject("ExpandedMinimapPanel", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            expGo.transform.SetParent(canvasGo.transform, false);
+            var eRt = expGo.GetComponent<RectTransform>();
+            eRt.anchorMin = new Vector2(0.5f, 0.5f);
+            eRt.anchorMax = new Vector2(0.5f, 0.5f);
+            eRt.anchoredPosition = Vector2.zero;
+            eRt.sizeDelta = new Vector2(1020f, 660f);
+            expGo.GetComponent<UnityEngine.UI.Image>().color = new Color(0.04f, 0.08f, 0.14f, 0.96f);
+
+            var titleGo = new GameObject("Title", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+            titleGo.transform.SetParent(eRt, false);
+            var tRt = titleGo.GetComponent<RectTransform>();
+            tRt.anchorMin = new Vector2(0.5f, 1f);
+            tRt.anchorMax = new Vector2(0.5f, 1f);
+            tRt.pivot = new Vector2(0.5f, 1f);
+            tRt.anchoredPosition = new Vector2(0f, -14f);
+            tRt.sizeDelta = new Vector2(880f, 38f);
+            var tTmp = titleGo.GetComponent<TMPro.TextMeshProUGUI>();
+            tTmp.text = "LIVE ROUTE MAP — BERLIN ZOB TO DRESDEN HBF (10.17 KM)";
+            tTmp.fontSize = 24f;
+            tTmp.color = Color.white;
+            tTmp.alignment = TMPro.TextAlignmentOptions.Center;
+            tTmp.fontStyle = TMPro.FontStyles.Bold;
+
+            var expMapGo = new GameObject("ExpandedMapArea", typeof(RectTransform), typeof(UnityEngine.UI.RawImage));
+            expMapGo.transform.SetParent(eRt, false);
+            var emRt = expMapGo.GetComponent<RectTransform>();
+            emRt.anchorMin = new Vector2(0.5f, 0.5f);
+            emRt.anchorMax = new Vector2(0.5f, 0.5f);
+            emRt.anchoredPosition = new Vector2(0f, 10f);
+            emRt.sizeDelta = new Vector2(860f, 460f);
+            var expRaw = expMapGo.GetComponent<UnityEngine.UI.RawImage>();
+            expRaw.color = new Color(0.85f, 0.92f, 1f, 0.9f);
+
+            // Horizontal route progress line across expanded map
+            var lineGo = new GameObject("RouteLine", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            lineGo.transform.SetParent(emRt, false);
+            var lRt = lineGo.GetComponent<RectTransform>();
+            lRt.anchorMin = new Vector2(0.5f, 0.5f);
+            lRt.anchorMax = new Vector2(0.5f, 0.5f);
+            lRt.sizeDelta = new Vector2(760f, 4f);
+            lineGo.GetComponent<UnityEngine.UI.Image>().color = new Color(0.18f, 0.85f, 0.95f, 0.85f);
+
+            var startPin = CreatePin("Pin_Berlin", emRt, new Color(0.24f, 0.62f, 1f, 1f), 18f, "BERLIN");
+            var endPin = CreatePin("Pin_Dresden", emRt, new Color(1f, 0.45f, 0.25f, 1f), 18f, "DRESDEN");
+            var playerPin = CreatePin("Pin_PlayerBus", emRt, new Color(0.16f, 0.96f, 0.48f, 1f), 22f, "YOU");
+
+            var statsGo = new GameObject("RouteStats", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+            statsGo.transform.SetParent(eRt, false);
+            var sRt = statsGo.GetComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0.5f, 0f);
+            sRt.anchorMax = new Vector2(0.5f, 0f);
+            sRt.pivot = new Vector2(0.5f, 0f);
+            sRt.anchoredPosition = new Vector2(-80f, 26f);
+            sRt.sizeDelta = new Vector2(720f, 36f);
+            var statsTmp = statsGo.GetComponent<TMPro.TextMeshProUGUI>();
+            statsTmp.text = "BERLIN ZOB -> DRESDEN HBF";
+            statsTmp.fontSize = 18f;
+            statsTmp.color = new Color(0.88f, 0.96f, 1f, 1f);
+            statsTmp.alignment = TMPro.TextAlignmentOptions.Left;
+            statsTmp.fontStyle = TMPro.FontStyles.Bold;
+
+            var closeGo = new GameObject("Btn_CloseMap", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UIButton));
+            closeGo.transform.SetParent(eRt, false);
+            var cRt = closeGo.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(1f, 0f);
+            cRt.anchorMax = new Vector2(1f, 0f);
+            cRt.pivot = new Vector2(1f, 0f);
+            cRt.anchoredPosition = new Vector2(-24f, 18f);
+            cRt.sizeDelta = new Vector2(160f, 48f);
+            closeGo.GetComponent<UnityEngine.UI.Image>().color = new Color(0.75f, 0.24f, 0.22f, 1f);
+            var cLblGo = new GameObject("Label", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+            cLblGo.transform.SetParent(cRt, false);
+            var cLblRt = cLblGo.GetComponent<RectTransform>();
+            cLblRt.anchorMin = Vector2.zero; cLblRt.anchorMax = Vector2.one;
+            cLblRt.offsetMin = Vector2.zero; cLblRt.offsetMax = Vector2.zero;
+            var cTmp = cLblGo.GetComponent<TMPro.TextMeshProUGUI>();
+            cTmp.text = "CLOSE"; cTmp.fontSize = 18f; cTmp.color = Color.white;
+            cTmp.alignment = TMPro.TextAlignmentOptions.Center; cTmp.fontStyle = TMPro.FontStyles.Bold;
+
+            var overlay = widgetGo.GetComponent<LiveMinimapOverlay>();
+            var so = new SerializedObject(overlay);
+            so.FindProperty("targetBus").objectReferenceValue = busTransform;
+            so.FindProperty("minimapCamera").objectReferenceValue = cam;
+            so.FindProperty("cornerMapImage").objectReferenceValue = cornerRaw;
+            so.FindProperty("cornerToggleButton").objectReferenceValue = cornerBtn;
+            so.FindProperty("routeSpline").objectReferenceValue = mainLane;
+            so.FindProperty("expandedPanel").objectReferenceValue = expGo;
+            so.FindProperty("expandedMapImage").objectReferenceValue = expRaw;
+            so.FindProperty("playerMarker").objectReferenceValue = playerPin;
+            so.FindProperty("startPin").objectReferenceValue = startPin;
+            so.FindProperty("endPin").objectReferenceValue = endPin;
+            so.FindProperty("routeStatsText").objectReferenceValue = statsTmp;
+            so.FindProperty("closeButton").objectReferenceValue = closeGo.GetComponent<UIButton>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            expGo.SetActive(false);
+        }
+
+        private static RectTransform CreatePin(string name, Transform parent, Color col, float sz, string label)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(sz, sz);
+            go.GetComponent<UnityEngine.UI.Image>().color = col;
+
+            var lGo = new GameObject("Lbl", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+            lGo.transform.SetParent(rt, false);
+            var lRt = lGo.GetComponent<RectTransform>();
+            lRt.anchoredPosition = new Vector2(0f, sz * 0.5f + 12f);
+            lRt.sizeDelta = new Vector2(110f, 22f);
+            var tmp = lGo.GetComponent<TMPro.TextMeshProUGUI>();
+            tmp.text = label; tmp.fontSize = 13f; tmp.color = Color.white;
+            tmp.alignment = TMPro.TextAlignmentOptions.Center; tmp.fontStyle = TMPro.FontStyles.Bold;
+            return rt;
         }
 
         private static void AlignStop(string name, SplineLanePath lane, float dist)
@@ -491,8 +679,8 @@ namespace BDSE.EditorTools
             };
 
             int count = 0;
-            // Dense European pine/oak forests flanking the Autobahn
-            for (float d = 10f; d < roadLen - 20f; d += (d < 800f ? 22f : 80f))
+            // Dense European pine/oak forests framing BOTH sides of the Autobahn
+            for (float d = 8f; d < roadLen - 16f; d += (d < 1200f ? 12f : 36f))
             {
                 mainLane.EvaluateAtDistance(d, out Vector3 p, out Vector3 fwd, out _);
                 Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
@@ -500,12 +688,12 @@ namespace BDSE.EditorTools
                 for (int sideIdx = 0; sideIdx < 2; sideIdx++)
                 {
                     float side = sideIdx == 0 ? -1f : 1f;
-                    int rows = d < 600f ? 2 : 1;
+                    int rows = d < 900f ? 3 : 2;
                     for (int r = 0; r < rows; r++)
                     {
-                        float lat = side * (11f + r * 14f + (float)rng.NextDouble() * 20f);
+                        float lat = side * (9.8f + r * 11.5f + (float)rng.NextDouble() * 8.5f);
                         Vector3 tp = p + right * lat + Vector3.up * -0.25f;
-                        float scale = 0.9f + (float)rng.NextDouble() * 0.78f;
+                        float scale = 0.85f + (float)rng.NextDouble() * 0.82f;
                         float yaw = (float)rng.NextDouble() * 360f;
                         bool isPine = (count % 3 != 0);
 
@@ -516,19 +704,19 @@ namespace BDSE.EditorTools
                 }
             }
 
-            // Scenic European village / suburban apartment clusters along Berlin exit & highway towns
-            float[] townCenters = { 80f, 180f, 310f, 470f, 1400f, 3200f, 5200f, 7500f, 9850f };
+            // Scenic European village / suburban apartment clusters closer to the Autobahn
+            float[] townCenters = { 65f, 155f, 260f, 390f, 1400f, 3200f, 5200f, 7500f, 9850f };
             for (int t = 0; t < townCenters.Length; t++)
             {
                 float dBase = townCenters[t];
                 for (int b = 0; b < 4; b++)
                 {
-                    float d = Mathf.Clamp(dBase + b * 24f, 15f, roadLen - 25f);
+                    float d = Mathf.Clamp(dBase + b * 22f, 15f, roadLen - 25f);
                     mainLane.EvaluateAtDistance(d, out Vector3 p, out Vector3 fwd, out _);
                     Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
                     bool rightSide = (b % 2 == 0);
                     float side = rightSide ? 1f : -1f;
-                    float lat = side * (36f + (float)rng.NextDouble() * 24f);
+                    float lat = side * (22f + (float)rng.NextDouble() * 12f);
                     float w = 13f + (float)rng.NextDouble() * 10f;
                     float h = 9f + (float)rng.NextDouble() * 11f;
                     float dep = 14f + (float)rng.NextDouble() * 12f;
