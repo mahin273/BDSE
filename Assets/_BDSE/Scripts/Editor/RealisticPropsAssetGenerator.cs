@@ -371,34 +371,51 @@ namespace BDSE.EditorTools
 
         private static void BuildGableRoofMesh(string path)
         {
-            // Unit-size pitched European roof prism (X:-0.55..0.55 overhang, Y:0..1, Z:-0.55..0.55)
+            // Solid pitched European gable roof prism with auto-verified outward winding
             float x = 0.56f, z = 0.56f;
-            var verts = new System.Collections.Generic.List<Vector3>
-            {
-                // Left slope
-                new Vector3(-x, 0f, -z), new Vector3(-x, 0f, z), new Vector3(0f, 1f, z), new Vector3(0f, 1f, -z),
-                // Right slope
-                new Vector3(x, 0f, z), new Vector3(x, 0f, -z), new Vector3(0f, 1f, -z), new Vector3(0f, 1f, z),
-                // Front gable
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var tris = new System.Collections.Generic.List<int>();
+
+            AddOutwardQuad(verts, uvs, tris,
+                new Vector3(-x, 0f, -z), new Vector3(-x, 0f, z),
+                new Vector3(0f, 1f, z), new Vector3(0f, 1f, -z),
+                new Vector3(-1f, 0.56f, 0f), 2f, 1f);
+            AddOutwardQuad(verts, uvs, tris,
+                new Vector3(x, 0f, z), new Vector3(x, 0f, -z),
+                new Vector3(0f, 1f, -z), new Vector3(0f, 1f, z),
+                new Vector3(1f, 0.56f, 0f), 2f, 1f);
+            AddOutwardTri(verts, uvs, tris,
                 new Vector3(-x, 0f, z), new Vector3(x, 0f, z), new Vector3(0f, 1f, z),
-                // Back gable
+                Vector3.forward);
+            AddOutwardTri(verts, uvs, tris,
                 new Vector3(x, 0f, -z), new Vector3(-x, 0f, -z), new Vector3(0f, 1f, -z),
-            };
-            var uvs = new System.Collections.Generic.List<Vector2>
-            {
-                new Vector2(0,0), new Vector2(2,0), new Vector2(2,1), new Vector2(0,1),
-                new Vector2(0,0), new Vector2(2,0), new Vector2(2,1), new Vector2(0,1),
-                new Vector2(0,0), new Vector2(1,0), new Vector2(0.5f,1),
-                new Vector2(0,0), new Vector2(1,0), new Vector2(0.5f,1),
-            };
-            var tris = new System.Collections.Generic.List<int>
-            {
-                0, 2, 1, 0, 3, 2,
-                4, 6, 5, 4, 7, 6,
-                8, 9, 10,
-                11, 12, 13
-            };
+                Vector3.back);
+
             SaveMesh(path, "Mesh_Roof_Gable", verts, uvs, tris);
+        }
+
+        private static void AddOutwardQuad(System.Collections.Generic.List<Vector3> verts, System.Collections.Generic.List<Vector2> uvs,
+            System.Collections.Generic.List<int> tris, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, float uScale, float vScale)
+        {
+            int i = verts.Count;
+            verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
+            uvs.Add(new Vector2(0f, 0f)); uvs.Add(new Vector2(uScale, 0f));
+            uvs.Add(new Vector2(uScale, vScale)); uvs.Add(new Vector2(0f, vScale));
+            bool flip = Vector3.Dot(Vector3.Cross(b - a, c - a), outward) < 0f;
+            if (!flip) { tris.Add(i); tris.Add(i + 1); tris.Add(i + 2); tris.Add(i); tris.Add(i + 2); tris.Add(i + 3); }
+            else       { tris.Add(i); tris.Add(i + 2); tris.Add(i + 1); tris.Add(i); tris.Add(i + 3); tris.Add(i + 2); }
+        }
+
+        private static void AddOutwardTri(System.Collections.Generic.List<Vector3> verts, System.Collections.Generic.List<Vector2> uvs,
+            System.Collections.Generic.List<int> tris, Vector3 a, Vector3 b, Vector3 c, Vector3 outward)
+        {
+            int i = verts.Count;
+            verts.Add(a); verts.Add(b); verts.Add(c);
+            uvs.Add(new Vector2(0f, 0f)); uvs.Add(new Vector2(1f, 0f)); uvs.Add(new Vector2(0.5f, 1f));
+            bool flip = Vector3.Dot(Vector3.Cross(b - a, c - a), outward) < 0f;
+            if (!flip) { tris.Add(i); tris.Add(i + 1); tris.Add(i + 2); }
+            else       { tris.Add(i); tris.Add(i + 2); tris.Add(i + 1); }
         }
 
         private static void SaveMesh(string path, string name, System.Collections.Generic.List<Vector3> verts,
