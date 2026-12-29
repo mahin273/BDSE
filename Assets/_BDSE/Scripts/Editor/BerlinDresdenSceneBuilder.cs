@@ -213,6 +213,7 @@ namespace BDSE.EditorTools
                 RebindVoidButton(canvasGo.transform, "Btn_Pause", pauseCtrl.TogglePause);
                 RebindVoidButton(canvasGo.transform, "PausePanel/Btn_Resume", pauseCtrl.Resume);
                 RebindVoidButton(canvasGo.transform, "PausePanel/Btn_Menu", pauseCtrl.ReturnToMenu);
+                RebindVoidButton(canvasGo.transform, "PausePanel/Btn_MainMenu", pauseCtrl.ReturnToMenu);
             }
 
             // 7. Wire Route_Berlin_Dresden into RouteManager
