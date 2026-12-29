@@ -18,6 +18,9 @@ namespace BDSE.Input
         [SerializeField] private HoldButton steerRightButton;
         [SerializeField] private HoldButton throttleButton;
         [SerializeField] private HoldButton brakeButton;
+        [SerializeField] private SteeringWheelInput wheelInput;
+        [SerializeField] private TiltSteeringInput tiltInput;
+        [SerializeField, Range(0, 2)] private int steeringMode; // 0=Buttons, 1=Wheel, 2=Tilt
 
         [Header("Options")]
         [SerializeField] private bool enableKeyboardFallback = true;
@@ -39,9 +42,16 @@ namespace BDSE.Input
                 PollKeyboard(ref throttle, ref brake, ref steerLeft, ref steerRight);
             }
 
+            float steer = steerRight - steerLeft;
+            if (Mathf.Abs(steer) < 0.01f)
+            {
+                if (steeringMode == 1 && wheelInput != null) steer = -wheelInput.NormalizedSteer;
+                else if (steeringMode == 2 && tiltInput != null) steer = tiltInput.NormalizedSteer;
+            }
+
             _state.Throttle = Mathf.Clamp01(throttle);
             _state.Brake = Mathf.Clamp01(brake);
-            _state.Steer = Mathf.Clamp(steerRight - steerLeft, -1f, 1f);
+            _state.Steer = Mathf.Clamp(steer, -1f, 1f);
 
             if (targetBus != null)
             {
@@ -105,6 +115,14 @@ namespace BDSE.Input
         public void SetIndicator(IndicatorState indicator)
         {
             _state.Indicator = indicator;
+        }
+
+        public void SetSteeringMode(int mode)
+        {
+            steeringMode = Mathf.Clamp(mode, 0, 2);
+            if (wheelInput != null) wheelInput.gameObject.SetActive(steeringMode == 1);
+            if (steerLeftButton != null) steerLeftButton.gameObject.SetActive(steeringMode != 1);
+            if (steerRightButton != null) steerRightButton.gameObject.SetActive(steeringMode != 1);
         }
 
         private void PollKeyboard(ref float throttle, ref float brake, ref float steerLeft, ref float steerRight)
