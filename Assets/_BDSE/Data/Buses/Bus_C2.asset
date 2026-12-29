@@ -23,8 +23,8 @@ MonoBehaviour:
   wheelRadiusMeters: 0.52
   massKg: 12500
   centerOfMassOffset: {x: 0, y: -0.35, z: 0.2}
-  maxMotorTorqueNm: 9500
-  maxSpeedKmh: 80
+  maxMotorTorqueNm: 26000
+  maxSpeedKmh: 210
   reverseMaxSpeedKmh: 22
   motorTorqueCurve:
     serializedVersion: 2
@@ -58,7 +58,7 @@ MonoBehaviour:
       outWeight: 0
     - serializedVersion: 3
       time: 0.9
-      value: 0.35
+      value: 0.72
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -67,7 +67,7 @@ MonoBehaviour:
       outWeight: 0
     - serializedVersion: 3
       time: 1
-      value: 0
+      value: 0.65
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -77,9 +77,9 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  serviceBrakeTorqueNm: 14000
-  parkingBrakeTorqueNm: 20000
-  retarderTorqueNm: 5000
+  serviceBrakeTorqueNm: 28000
+  parkingBrakeTorqueNm: 34000
+  retarderTorqueNm: 10000
   maxSteerAngleDeg: 44
   steerSensitivityCurve:
     serializedVersion: 2
