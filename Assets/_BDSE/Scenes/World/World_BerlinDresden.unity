@@ -94623,7 +94623,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
+      - m_Target: {fileID: 637645124}
         m_TargetAssemblyTypeName: BDSE.UI.PauseController, Assembly-CSharp
         m_MethodName: ReturnToMenu
         m_Mode: 1
