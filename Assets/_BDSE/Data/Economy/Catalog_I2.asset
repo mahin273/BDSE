@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20bf9c5fd99ec5fc9bb02f6d687aeb27, type: 3}
+  m_Name: Catalog_I2
+  m_EditorClassIdentifier: Assembly-CSharp::BDSE.Economy.BusCatalogEntry
+  id: I2
+  displayName: Intercity Standard 12m
+  busClass: Intercity
+  seats: 50
+  unlockLevel: 3
+  purchasePrice: 12500
+  tankCapacityLiters: 360
+  fuelPricePerLiter: 1.6
+  repairCostPerPercent: 19
+  busConfig: {fileID: 11400000, guid: 8fe878394d331ff93b1bb167b33e3df9, type: 2}

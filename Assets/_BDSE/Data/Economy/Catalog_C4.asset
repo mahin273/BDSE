@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20bf9c5fd99ec5fc9bb02f6d687aeb27, type: 3}
+  m_Name: Catalog_C4
+  m_EditorClassIdentifier: Assembly-CSharp::BDSE.Economy.BusCatalogEntry
+  id: C4
+  displayName: Electric City 12m
+  busClass: City
+  seats: 38
+  unlockLevel: 2
+  purchasePrice: 9500
+  tankCapacityLiters: 180
+  fuelPricePerLiter: 0.55
+  repairCostPerPercent: 15
+  busConfig: {fileID: 11400000, guid: 542747d387dc71bfa8f131d68576083e, type: 2}
