@@ -288,6 +288,18 @@ namespace BDSE.EditorTools
             AlignStop("Stop_Berlin_ZOB", mainLane, 55f);
             AlignStop("Stop_Dresden_Hbf", mainLane, roadLen - 60f);
 
+            // 13. Tidy StatusStrip so it never overlaps HudBar
+            if (moved.TryGetValue("TouchControlsCanvas", out var canvasTidy))
+            {
+                var strip = canvasTidy.transform.Find("StatusStrip") as RectTransform;
+                if (strip != null)
+                {
+                    strip.sizeDelta = new Vector2(540f, 36f);
+                    var tmp = strip.GetComponentInChildren<TMPro.TMP_Text>();
+                    if (tmp != null) tmp.fontSize = 15f;
+                }
+            }
+
             EditorSceneManager.MarkSceneDirty(wd);
             EditorSceneManager.SaveScene(wd);
 
@@ -436,19 +448,15 @@ namespace BDSE.EditorTools
         {
             var root = new GameObject("Autobahn_RoadsideProps");
             var rng = new System.Random(1019);
-            var mpb = new MaterialPropertyBlock();
 
-            Color trunkCol = new Color(0.28f, 0.20f, 0.13f);
-            Color[] foliageCols =
-            {
-                new Color(0.15f, 0.27f, 0.13f),
-                new Color(0.19f, 0.30f, 0.15f),
-                new Color(0.13f, 0.22f, 0.11f),
-                new Color(0.23f, 0.29f, 0.13f)
-            };
+            var matBark = AssetDatabase.LoadAssetAtPath<Material>("Assets/_BDSE/Art/Shared/Materials/Mat_TreeBark.mat");
+            var matPine = AssetDatabase.LoadAssetAtPath<Material>("Assets/_BDSE/Art/Shared/Materials/Mat_PineFoliage.mat");
+            var matLeaf = AssetDatabase.LoadAssetAtPath<Material>("Assets/_BDSE/Art/Shared/Materials/Mat_BroadleafFoliage.mat");
+            var pineMesh = AssetDatabase.LoadAssetAtPath<UMesh>("Assets/_BDSE/Art/World/Mesh_Tree_Pine.asset");
+            var leafMesh = AssetDatabase.LoadAssetAtPath<UMesh>("Assets/_BDSE/Art/World/Mesh_Tree_Broadleaf.asset");
 
             int count = 0;
-            for (float d = 10f; d < roadLen - 20f; d += (d < 500f ? 28f : 110f))
+            for (float d = 10f; d < roadLen - 20f; d += (d < 500f ? 26f : 95f))
             {
                 mainLane.EvaluateAtDistance(d, out Vector3 p, out Vector3 fwd, out _);
                 Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
@@ -456,28 +464,14 @@ namespace BDSE.EditorTools
                 for (int sideIdx = 0; sideIdx < 2; sideIdx++)
                 {
                     float side = sideIdx == 0 ? -1f : 1f;
-                    float lat = side * (11f + (float)rng.NextDouble() * 24f);
+                    float lat = side * (11f + (float)rng.NextDouble() * 26f);
                     Vector3 tp = p + right * lat + Vector3.up * -0.25f;
-                    float scale = 0.9f + (float)rng.NextDouble() * 0.7f;
+                    float scale = 0.9f + (float)rng.NextDouble() * 0.72f;
+                    float yaw = (float)rng.NextDouble() * 360f;
+                    bool isPine = (count % 3 != 0);
 
-                    var tree = new GameObject($"Tree_{count:D3}");
-                    tree.transform.SetParent(root.transform, false);
-                    tree.transform.position = tp;
-
-                    var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    trunk.transform.SetParent(tree.transform, false);
-                    trunk.transform.localPosition = new Vector3(0f, 1.9f * scale, 0f);
-                    trunk.transform.localScale = new Vector3(0.42f * scale, 1.9f * scale, 0.42f * scale);
-                    ApplyColor(trunk, matLit, trunkCol, mpb);
-                    Object.DestroyImmediate(trunk.GetComponent<Collider>());
-
-                    var crown = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    crown.transform.SetParent(tree.transform, false);
-                    crown.transform.localPosition = new Vector3(0f, 5.1f * scale, 0f);
-                    crown.transform.localScale = new Vector3(3.5f * scale, 3.9f * scale, 3.5f * scale);
-                    ApplyColor(crown, matLit, foliageCols[count % foliageCols.Length], mpb);
-                    Object.DestroyImmediate(crown.GetComponent<Collider>());
-
+                    EnvironmentPropBuilder.SpawnTree(root.transform, $"Tree_{count:D3}", tp, yaw, scale, isPine,
+                        matBark, isPine ? matPine : matLeaf, isPine ? pineMesh : leafMesh);
                     count++;
                 }
             }
@@ -496,7 +490,8 @@ namespace BDSE.EditorTools
                     pole.transform.SetParent(root.transform, false);
                     pole.transform.position = p + right * (side * 7.6f) + Vector3.up * 3.8f;
                     pole.transform.localScale = new Vector3(0.18f, 3.8f, 0.18f);
-                    ApplyColor(pole, matMetal != null ? matMetal : matLit, new Color(0.28f, 0.30f, 0.33f), mpb);
+                    var pMr = pole.GetComponent<MeshRenderer>();
+                    if (matMetal != null) pMr.sharedMaterial = matMetal;
                     Object.DestroyImmediate(pole.GetComponent<Collider>());
                     count++;
                 }
