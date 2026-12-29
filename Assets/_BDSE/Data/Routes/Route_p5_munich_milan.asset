@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ced7c4326030153d8a86cbc317d69f29, type: 3}
+  m_Name: Route_p5_munich_milan
+  m_EditorClassIdentifier: Assembly-CSharp::BDSE.Route.RouteConfig
+  routeId: p5_munich_milan
+  displayName: Munich - Milan
+  pack: 5
+  lengthKm: 30
+  minLevel: 4
+  basePay: 1950
+  fuelCost: 390
+  farePerPassenger: 42
+  stops: []
