@@ -267,8 +267,8 @@ namespace BDSE.EditorTools
             var soGps = new SerializedObject(gps);
             soGps.FindProperty("lanePath").objectReferenceValue = mainLane;
             soGps.FindProperty("sampleCount").intValue = 192;
-            soGps.FindProperty("heightOffset").floatValue = 0.25f;
-            soGps.FindProperty("width").floatValue = 0.65f;
+            soGps.FindProperty("heightOffset").floatValue = 0.14f;
+            soGps.FindProperty("width").floatValue = 0.22f;
             soGps.ApplyModifiedPropertiesWithoutUndo();
             int gpsPts = gps.RebuildPolyline();
 
@@ -288,15 +288,15 @@ namespace BDSE.EditorTools
             AlignStop("Stop_Berlin_ZOB", mainLane, 55f);
             AlignStop("Stop_Dresden_Hbf", mainLane, roadLen - 60f);
 
-            // 13. Tidy StatusStrip so it never overlaps HudBar
+            // 13. Tidy StatusStrip so it never overlaps HudBar or clips text
             if (moved.TryGetValue("TouchControlsCanvas", out var canvasTidy))
             {
                 var strip = canvasTidy.transform.Find("StatusStrip") as RectTransform;
                 if (strip != null)
                 {
-                    strip.sizeDelta = new Vector2(540f, 36f);
+                    strip.sizeDelta = new Vector2(580f, 36f);
                     var tmp = strip.GetComponentInChildren<TMPro.TMP_Text>();
-                    if (tmp != null) tmp.fontSize = 15f;
+                    if (tmp != null) tmp.fontSize = 13f;
                 }
             }
 
@@ -454,9 +454,22 @@ namespace BDSE.EditorTools
             var matLeaf = AssetDatabase.LoadAssetAtPath<Material>("Assets/_BDSE/Art/Shared/Materials/Mat_BroadleafFoliage.mat");
             var pineMesh = AssetDatabase.LoadAssetAtPath<UMesh>("Assets/_BDSE/Art/World/Mesh_Tree_Pine.asset");
             var leafMesh = AssetDatabase.LoadAssetAtPath<UMesh>("Assets/_BDSE/Art/World/Mesh_Tree_Broadleaf.asset");
+            var roofMesh = AssetDatabase.LoadAssetAtPath<UMesh>("Assets/_BDSE/Art/World/Mesh_Roof_Gable.asset");
+            var facadeMats = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<Material>("Assets/_BDSE/Art/Shared/Materials/Mat_BuildingFacade.mat"),
+                AssetDatabase.LoadAssetAtPath<Material>("Assets/_BDSE/Art/Shared/Materials/Mat_BuildingFacadeWarm.mat"),
+                AssetDatabase.LoadAssetAtPath<Material>("Assets/_BDSE/Art/Shared/Materials/Mat_BuildingFacadeCool.mat")
+            };
+            var roofMats = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<Material>("Assets/_BDSE/Art/Shared/Materials/Mat_BuildingRoof.mat"),
+                AssetDatabase.LoadAssetAtPath<Material>("Assets/_BDSE/Art/Shared/Materials/Mat_BuildingRoofClay.mat")
+            };
 
             int count = 0;
-            for (float d = 10f; d < roadLen - 20f; d += (d < 500f ? 26f : 95f))
+            // Dense European pine/oak forests flanking the Autobahn
+            for (float d = 10f; d < roadLen - 20f; d += (d < 800f ? 22f : 80f))
             {
                 mainLane.EvaluateAtDistance(d, out Vector3 p, out Vector3 fwd, out _);
                 Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
@@ -464,14 +477,61 @@ namespace BDSE.EditorTools
                 for (int sideIdx = 0; sideIdx < 2; sideIdx++)
                 {
                     float side = sideIdx == 0 ? -1f : 1f;
-                    float lat = side * (11f + (float)rng.NextDouble() * 26f);
-                    Vector3 tp = p + right * lat + Vector3.up * -0.25f;
-                    float scale = 0.9f + (float)rng.NextDouble() * 0.72f;
-                    float yaw = (float)rng.NextDouble() * 360f;
-                    bool isPine = (count % 3 != 0);
+                    int rows = d < 600f ? 2 : 1;
+                    for (int r = 0; r < rows; r++)
+                    {
+                        float lat = side * (11f + r * 14f + (float)rng.NextDouble() * 20f);
+                        Vector3 tp = p + right * lat + Vector3.up * -0.25f;
+                        float scale = 0.9f + (float)rng.NextDouble() * 0.78f;
+                        float yaw = (float)rng.NextDouble() * 360f;
+                        bool isPine = (count % 3 != 0);
 
-                    EnvironmentPropBuilder.SpawnTree(root.transform, $"Tree_{count:D3}", tp, yaw, scale, isPine,
-                        matBark, isPine ? matPine : matLeaf, isPine ? pineMesh : leafMesh);
+                        EnvironmentPropBuilder.SpawnTree(root.transform, $"Tree_{count:D3}", tp, yaw, scale, isPine,
+                            matBark, isPine ? matPine : matLeaf, isPine ? pineMesh : leafMesh);
+                        count++;
+                    }
+                }
+            }
+
+            // Scenic European village / suburban apartment clusters along Berlin exit & highway towns
+            float[] townCenters = { 80f, 180f, 310f, 470f, 1400f, 3200f, 5200f, 7500f, 9850f };
+            for (int t = 0; t < townCenters.Length; t++)
+            {
+                float dBase = townCenters[t];
+                for (int b = 0; b < 4; b++)
+                {
+                    float d = Mathf.Clamp(dBase + b * 24f, 15f, roadLen - 25f);
+                    mainLane.EvaluateAtDistance(d, out Vector3 p, out Vector3 fwd, out _);
+                    Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
+                    bool rightSide = (b % 2 == 0);
+                    float side = rightSide ? 1f : -1f;
+                    float lat = side * (36f + (float)rng.NextDouble() * 24f);
+                    float w = 13f + (float)rng.NextDouble() * 10f;
+                    float h = 9f + (float)rng.NextDouble() * 11f;
+                    float dep = 14f + (float)rng.NextDouble() * 12f;
+
+                    var bldg = new GameObject($"TownBuilding_{t}_{b}");
+                    bldg.transform.SetParent(root.transform, false);
+                    bldg.transform.position = p + right * lat + Vector3.up * -0.4f;
+                    bldg.transform.rotation = Quaternion.LookRotation(fwd, Vector3.up);
+
+                    var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    wall.name = "Facade";
+                    wall.transform.SetParent(bldg.transform, false);
+                    wall.transform.localPosition = new Vector3(0f, h * 0.5f, 0f);
+                    wall.transform.localScale = new Vector3(w, h, dep);
+                    wall.GetComponent<MeshRenderer>().sharedMaterial = facadeMats[(t + b) % facadeMats.Length];
+                    Object.DestroyImmediate(wall.GetComponent<Collider>());
+
+                    if (roofMesh != null)
+                    {
+                        var roof = new GameObject("Roof", typeof(MeshFilter), typeof(MeshRenderer));
+                        roof.transform.SetParent(bldg.transform, false);
+                        roof.transform.localPosition = new Vector3(0f, h, 0f);
+                        roof.transform.localScale = new Vector3(w, 3.9f + (float)rng.NextDouble() * 1.2f, dep);
+                        roof.GetComponent<MeshFilter>().sharedMesh = roofMesh;
+                        roof.GetComponent<MeshRenderer>().sharedMaterial = roofMats[(t + b) % roofMats.Length];
+                    }
                     count++;
                 }
             }
