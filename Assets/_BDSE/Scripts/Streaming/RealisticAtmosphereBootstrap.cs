@@ -11,11 +11,11 @@ namespace BDSE.Streaming
     {
         [SerializeField] private Material skyboxMaterial;
         [SerializeField] private Light sunLight;
-        [SerializeField] private Color skyAmbient = new Color(0.56f, 0.63f, 0.72f);
-        [SerializeField] private Color equatorAmbient = new Color(0.46f, 0.48f, 0.47f);
-        [SerializeField] private Color groundAmbient = new Color(0.24f, 0.23f, 0.20f);
-        [SerializeField] private Color fogColor = new Color(0.68f, 0.74f, 0.80f);
-        [SerializeField] private float fogDensity = 0.0014f;
+        [SerializeField] private Color skyAmbient = new Color(0.56f, 0.66f, 0.80f);
+        [SerializeField] private Color equatorAmbient = new Color(0.49f, 0.54f, 0.59f);
+        [SerializeField] private Color groundAmbient = new Color(0.24f, 0.25f, 0.22f);
+        [SerializeField] private Color fogColor = new Color(0.64f, 0.74f, 0.86f);
+        [SerializeField] private float fogDensity = 0.0022f;
 
         private void Awake()
         {
